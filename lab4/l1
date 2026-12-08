@@ -1,0 +1,246 @@
+import math
+
+def euler_method(h):
+    n = round(1.0 / h)
+
+    x = [i * h for i in range(n + 1)]
+    y = [0.0] * (n + 1)
+    z = [0.0] * (n + 1)
+
+    y[0] = 1.0
+    z[0] = 1.0
+
+    for i in range(n):
+        y[i + 1] = y[i] + h * z[i]
+
+        z[i + 1] = z[i] + h * (
+            4 * x[i] * z[i]
+            + (2 - 4 * x[i] ** 2) * y[i]
+        )
+
+    return x, y, z
+
+
+def runge_kutta_method(h):
+    n = round(1.0 / h)
+
+    x = [i * h for i in range(n + 1)]
+    y = [0.0] * (n + 1)
+    z = [0.0] * (n + 1)
+
+    y[0] = 1.0
+    z[0] = 1.0
+
+    for i in range(n):
+        xi = x[i]
+        yi = y[i]
+        zi = z[i]
+
+        k1y = zi
+        k1z = 4 * xi * zi + (2 - 4 * xi ** 2) * yi
+
+        k2y = zi + h * k1z / 2
+        k2z = (
+            4 * (xi + h / 2) * (zi + h * k1z / 2)
+            + (2 - 4 * (xi + h / 2) ** 2) * (yi + h * k1y / 2)
+        )
+
+        k3y = zi + h * k2z / 2
+        k3z = (
+            4 * (xi + h / 2) * (zi + h * k2z / 2)
+            + (2 - 4 * (xi + h / 2) ** 2) * (yi + h * k2y / 2)
+        )
+
+        k4y = zi + h * k3z
+        k4z = (
+            4 * (xi + h) * (zi + h * k3z)
+            + (2 - 4 * (xi + h) ** 2) * (yi + h * k3y)
+        )
+
+        y[i + 1] = yi + h * (k1y + 2 * k2y + 2 * k3y + k4y) / 6
+        z[i + 1] = zi + h * (k1z + 2 * k2z + 2 * k3z + k4z) / 6
+
+    return x, y, z
+
+
+def adams_method(h):
+    n = round(1.0 / h)
+
+    x = [i * h for i in range(n + 1)]
+    y = [0.0] * (n + 1)
+    z = [0.0] * (n + 1)
+    g = [0.0] * (n + 1)
+
+    y[0] = 1.0
+    z[0] = 1.0
+
+    for i in range(3):
+        xi = x[i]
+        yi = y[i]
+        zi = z[i]
+
+        k1y = zi
+        k1z = 4 * xi * zi + (2 - 4 * xi ** 2) * yi
+
+        k2y = zi + h * k1z / 2
+        k2z = (
+            4 * (xi + h / 2) * (zi + h * k1z / 2)
+            + (2 - 4 * (xi + h / 2) ** 2) * (yi + h * k1y / 2)
+        )
+
+        k3y = zi + h * k2z / 2
+        k3z = (
+            4 * (xi + h / 2) * (zi + h * k2z / 2)
+            + (2 - 4 * (xi + h / 2) ** 2) * (yi + h * k2y / 2)
+        )
+
+        k4y = zi + h * k3z
+        k4z = (
+            4 * (xi + h) * (zi + h * k3z)
+            + (2 - 4 * (xi + h) ** 2) * (yi + h * k3y)
+        )
+
+        y[i + 1] = yi + h * (k1y + 2 * k2y + 2 * k3y + k4y) / 6
+        z[i + 1] = zi + h * (k1z + 2 * k2z + 2 * k3z + k4z) / 6
+
+    for i in range(4):
+        g[i] = (
+            4 * x[i] * z[i]
+            + (2 - 4 * x[i] ** 2) * y[i]
+        )
+
+    for i in range(3, n):
+        y[i + 1] = y[i] + h / 24 * (
+            55 * z[i]
+            - 59 * z[i - 1]
+            + 37 * z[i - 2]
+            - 9 * z[i - 3]
+        )
+
+        z[i + 1] = z[i] + h / 24 * (
+            55 * g[i]
+            - 59 * g[i - 1]
+            + 37 * g[i - 2]
+            - 9 * g[i - 3]
+        )
+
+        g[i + 1] = (
+            4 * x[i + 1] * z[i + 1]
+            + (2 - 4 * x[i + 1] ** 2) * y[i + 1]
+        )
+
+    return x, y, z
+
+
+def runge_romberg(coarse, fine, p):
+    max_error = 0.0
+
+    for i in range(len(coarse)):
+        error = abs(fine[2 * i] - coarse[i]) / (2 ** p - 1)
+
+        if error > max_error:
+            max_error = error
+
+    return max_error
+
+
+def main():
+    results = {}
+
+    for h in [0.1, 0.05]:
+        x, y_euler, z_euler = euler_method(h)
+        x, y_rk, z_rk = runge_kutta_method(h)
+        x, y_adams, z_adams = adams_method(h)
+
+        results[h] = (
+            x,
+            y_euler,
+            z_euler,
+            y_rk,
+            z_rk,
+            y_adams,
+            z_adams
+        )
+
+    x, y_euler, z_euler, y_rk, z_rk, y_adams, z_adams = results[0.1]
+
+    print("Шаг h = 0.1")
+    print()
+
+    print(
+        f"{'x':>8}"
+        f"{'Точное':>16}"
+        f"{'Эйлер':>16}"
+        f"{'Рунге-Кутта':>16}"
+        f"{'Адамс':>16}"
+    )
+
+    for i in range(len(x)):
+        exact = (1 + x[i]) * math.exp(x[i] ** 2)
+
+        print(
+            f"{x[i]:8.2f}"
+            f"{exact:16.8f}"
+            f"{y_euler[i]:16.8f}"
+            f"{y_rk[i]:16.8f}"
+            f"{y_adams[i]:16.8f}"
+        )
+
+    print()
+
+    methods = [
+        ("Эйлер", y_euler, z_euler),
+        ("Рунге-Кутта", y_rk, z_rk),
+        ("Адамс", y_adams, z_adams)
+    ]
+
+    for name, y_values, z_values in methods:
+        max_error_y = 0.0
+        max_error_z = 0.0
+
+        for i in range(len(x)):
+            exact_y = (1 + x[i]) * math.exp(x[i] ** 2)
+
+            exact_z = math.exp(x[i] ** 2) * (
+                1 + 2 * x[i] + 2 * x[i] ** 2
+            )
+
+            error_y = abs(exact_y - y_values[i])
+            error_z = abs(exact_z - z_values[i])
+
+            if error_y > max_error_y:
+                max_error_y = error_y
+
+            if error_z > max_error_z:
+                max_error_z = error_z
+
+        print(name)
+        print(f"Погрешность y: {max_error_y:.10f}")
+        print(f"Погрешность y': {max_error_z:.10f}")
+        print()
+
+    print("МЕТОД РУНГЕ-РОМБЕРГА")
+    print("Сравнение шагов 0.1 и 0.05")
+    print()
+
+    coarse = results[0.1]
+    fine = results[0.05]
+
+    methods_rr = [
+        ("Эйлер", coarse[1], coarse[2], fine[1], fine[2], 1),
+        ("Рунге-Кутта", coarse[3], coarse[4], fine[3], fine[4], 4),
+        ("Адамс", coarse[5], coarse[6], fine[5], fine[6], 4)
+    ]
+
+    for name, yc, zc, yf, zf, p in methods_rr:
+        error_y = runge_romberg(yc, yf, p)
+        error_z = runge_romberg(zc, zf, p)
+
+        print(name)
+        print(f"Оценка погрешности y: {error_y:.10f}")
+        print(f"Оценка погрешности y': {error_z:.10f}")
+        print()
+
+
+if __name__ == "__main__":
+    main()
