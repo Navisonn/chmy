@@ -1,0 +1,234 @@
+import math
+
+def solve_shooting(eta, h):
+    n = round(1.0 / h)
+
+    x = [i * h for i in range(n + 1)]
+    y = [0.0] * (n + 1)
+    z = [0.0] * (n + 1)
+
+    y[0] = eta
+    z[0] = -1.0
+
+    for i in range(n):
+        xi = x[i]
+        yi = y[i]
+        zi = z[i]
+
+        k1y = zi
+        k1z = (4 * yi - 4 * xi * zi) / (2 * xi + 1)
+
+        k2y = zi + h * k1z / 2
+        k2z = (
+            4 * (yi + h * k1y / 2)
+            - 4 * (xi + h / 2) * (zi + h * k1z / 2)
+        ) / (2 * (xi + h / 2) + 1)
+
+        k3y = zi + h * k2z / 2
+        k3z = (
+            4 * (yi + h * k2y / 2)
+            - 4 * (xi + h / 2) * (zi + h * k2z / 2)
+        ) / (2 * (xi + h / 2) + 1)
+
+        k4y = zi + h * k3z
+        k4z = (
+            4 * (yi + h * k3y)
+            - 4 * (xi + h) * (zi + h * k3z)
+        ) / (2 * (xi + h) + 1)
+
+        y[i + 1] = yi + h * (
+            k1y + 2 * k2y + 2 * k3y + k4y
+        ) / 6
+
+        z[i + 1] = zi + h * (
+            k1z + 2 * k2z + 2 * k3z + k4z
+        ) / 6
+
+    return x, y, z
+
+
+def shooting_method(h):
+    eta0 = 0.0
+    eta1 = 2.0
+
+    x, y0, z0 = solve_shooting(eta0, h)
+    x, y1, z1 = solve_shooting(eta1, h)
+
+    f0 = z0[-1] + 2 * y0[-1] - 3
+    f1 = z1[-1] + 2 * y1[-1] - 3
+
+    while abs(f1) > 1e-12:
+        eta2 = eta1 - f1 * (eta1 - eta0) / (f1 - f0)
+
+        eta0 = eta1
+        f0 = f1
+
+        eta1 = eta2
+
+        x, y1, z1 = solve_shooting(eta1, h)
+
+        f1 = z1[-1] + 2 * y1[-1] - 3
+
+    return x, y1, z1, eta1, f1
+
+
+def finite_difference_method(h):
+    n = round(1.0 / h)
+
+    x = [i * h for i in range(n + 1)]
+
+    a = [0.0] * (n + 1)
+    b = [0.0] * (n + 1)
+    c = [0.0] * (n + 1)
+    d = [0.0] * (n + 1)
+
+    b[0] = -(1 + 2 * h ** 2)
+    c[0] = 1.0
+    d[0] = -h
+
+    for i in range(1, n):
+        a[i] = 2 * x[i] + 1 - 2 * h * x[i]
+
+        b[i] = -4 * x[i] - 2 - 4 * h ** 2
+
+        c[i] = 2 * x[i] + 1 + 2 * h * x[i]
+
+        d[i] = 0.0
+
+    a[n] = -1.0
+    b[n] = 1 + 2 * h + 2 * h ** 2
+    d[n] = 3 * h + 2 * h ** 2
+
+    p = [0.0] * (n + 1)
+    q = [0.0] * (n + 1)
+
+    p[0] = -c[0] / b[0]
+    q[0] = d[0] / b[0]
+
+    for i in range(1, n + 1):
+        denominator = b[i] + a[i] * p[i - 1]
+
+        p[i] = -c[i] / denominator
+
+        q[i] = (
+            d[i] - a[i] * q[i - 1]
+        ) / denominator
+
+    y = [0.0] * (n + 1)
+
+    y[n] = q[n]
+
+    for i in range(n - 1, -1, -1):
+        y[i] = p[i] * y[i + 1] + q[i]
+
+    return x, y
+
+
+def runge_romberg(coarse, fine, p):
+    max_error = 0.0
+
+    for i in range(len(coarse)):
+        error = abs(fine[2 * i] - coarse[i]) / (2 ** p - 1)
+
+        if error > max_error:
+            max_error = error
+
+    return max_error
+
+
+def main():
+    results = {}
+
+    for h in [0.1, 0.05]:
+
+        x, y_shoot, z_shoot, eta, residual = shooting_method(h)
+
+        x, y_difference = finite_difference_method(h)
+
+        results[h] = (
+            x,
+            y_shoot,
+            y_difference,
+            eta,
+            residual
+        )
+
+    x, y_shoot, y_difference, eta, residual = results[0.1]
+
+
+    print("Шаг h = 0.1")
+    print()
+
+    print(f"Найденное значение y(0) = {eta:.10f}")
+    print(f"Невязка правого условия = {residual:.12f}")
+
+    print()
+
+    print(
+        f"{'x':>8}"
+        f"{'Точное':>16}"
+        f"{'Стрельба':>16}"
+        f"{'Разностный':>16}"
+    )
+
+    for i in range(len(x)):
+        exact = x[i] + math.exp(-2 * x[i])
+
+        print(
+            f"{x[i]:8.2f}"
+            f"{exact:16.8f}"
+            f"{y_shoot[i]:16.8f}"
+            f"{y_difference[i]:16.8f}"
+        )
+
+    print()
+
+    max_error_shoot = 0.0
+    max_error_difference = 0.0
+
+    for i in range(len(x)):
+        exact = x[i] + math.exp(-2 * x[i])
+
+        error_shoot = abs(exact - y_shoot[i])
+
+        error_difference = abs(exact - y_difference[i])
+
+        if error_shoot > max_error_shoot:
+            max_error_shoot = error_shoot
+
+        if error_difference > max_error_difference:
+            max_error_difference = error_difference
+
+    print(f"Метод стрельбы: {max_error_shoot:.10f}")
+    print(f"Конечно-разностный метод: {max_error_difference:.10f}")
+
+    print()
+    print("МЕТОД РУНГЕ-РОМБЕРГА")
+    print("Сравнение шагов 0.1 и 0.05")
+    print()
+
+    coarse = results[0.1]
+    fine = results[0.05]
+
+    error_shoot = runge_romberg(
+        coarse[1],
+        fine[1],
+        4
+    )
+
+    error_difference = runge_romberg(
+        coarse[2],
+        fine[2],
+        2
+    )
+
+    print(f"Метод стрельбы: {error_shoot:.10f}")
+
+    print(
+        f"Конечно-разностный метод: "
+        f"{error_difference:.10f}"
+    )
+
+
+if __name__ == "__main__":
+    main()
